@@ -1,6 +1,6 @@
 {
   "name": "skewcache",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Mixes downlevel assets into your dist/ when deploying to Cloudflare.",
   "keywords": [
     "cloudflare",
