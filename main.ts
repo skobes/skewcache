@@ -17,17 +17,18 @@ options:
   --name <name>          project name; the R2 object key is <name>
                          (default: the "name" field of ./package.json)
   --bucket <bucket>      R2 bucket holding the cache (default: skewcache)
-  --dist <dir>           build output directory (default: dist)
+  --dist <dir>           build output directory (default: ./dist or
+                         .cloudflare/output/v1/workers/default/assets)
   --tmp <dir>            temp working directory (default: .deploytmp)
   --max-age-days <n>     prune cache entries older than this, except the
                          newest one (default: 7)
   --asset-dir <re>       regex matching the revision directory name inside
                          the dist directory (default: ^r\\.\\d+$)
-  --local                use wrangler's local simulated R2 instead of the
-                         real remote bucket (mainly for testing)
+  --local                use cf/wrangler's local simulated R2 instead of
+                         the real remote bucket (mainly for testing)
   --config <path>        read options from this config file instead of
                          searching the current directory
-  -v, --verbose          show progress steps and stream wrangler output
+  -v, --verbose          show progress steps and stream cf/wrangler output
                          (default: warnings and errors only)
   -h, --help             show this help
   -V, --version          show the skewcache version
@@ -42,7 +43,7 @@ configuration file:
     maxAge: Temporal.Duration,
     assetDir: RegExp,
     local: boolean,
-    storage: cfg => {
+    storage: "cf" | "wrangler" | cfg => {
       description: string,
       get: (file: string) => Promise<boolean>,
       put: (file: string) => Promise<void>

@@ -10,6 +10,11 @@ import type { ResolvedConfig, Storage, StorageFactory, UserConfig } from "./inde
 // newest entry for internal bookkeeping.
 export const ENTRY_RE = /^(\^?)(\d{8})-(.+)$/;
 
+// Where `cf build` puts the default Worker's static assets. The path is fixed by
+// v1 of Cloudflare's Build Output Specification (see the constants in
+// @cloudflare/build-output-utils), and `cf deploy --prebuilt` reads from it.
+const CF_ASSETS = ".cloudflare/output/v1/workers/default/assets";
+
 // The internal view of the resolved config. Identical to the public
 // ResolvedConfig except that maxAge is a real Temporal.Duration,
 // and the chosen storage backend is attached.
@@ -120,10 +125,15 @@ function validateFileConfig(raw: unknown, source: string): FileConfig {
         out.local = value;
         break;
       case "storage":
+        if (value === "cf" || value === "wrangler") {
+          out.storage = r2Storage(value);
+          break;
+        }
         if (typeof value !== "function") {
           die(
-            `invalid "storage" in ${source}: expected a function returning a ` +
-              `Storage implementation (only possible from a JS config file)`,
+            `invalid "storage" in ${source}: expected "cf", "wrangler", or a ` +
+              `function returning a Storage implementation (only possible from ` +
+              `a JS config file)`,
           );
         }
         out.storage = value as StorageFactory;
@@ -180,7 +190,7 @@ export async function resolveConfig(cli: CliOptions): Promise<Config> {
   const settings: Settings = {
     name: cli.name ?? fileCfg.name ?? readPackageName(),
     bucket: cli.bucket ?? fileCfg.bucket ?? "skewcache",
-    dist: cli.dist ?? fileCfg.dist ?? "dist",
+    dist: cli.dist ?? fileCfg.dist ?? (fs.existsSync(CF_ASSETS) ? CF_ASSETS : "dist"),
     tmp: cli.tmp ?? fileCfg.tmp ?? ".deploytmp",
     maxAge,
     assetDir,
@@ -192,5 +202,5 @@ export async function resolveConfig(cli: CliOptions): Promise<Config> {
     cacheDir: path.join(settings.tmp, "skewcache"),
     archive: path.join(settings.tmp, "skewcache.zip"),
   };
-  return { ...base, storage: (fileCfg.storage ?? r2Storage)(base) };
+  return { ...base, storage: (fileCfg.storage ?? r2Storage())(base) };
 }

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { resolveConfig } from "./config.ts";
-import { FatalError } from "./logging.ts";
+import { FatalError, setVerbose } from "./logging.ts";
 
 let workDir: string;
 before(() => {
@@ -39,6 +39,17 @@ test("defaults: package name, built-in settings, derived paths", async () => {
   assert.equal(cfg.storage.description, "r2 (skewcache/unit-app)");
 });
 
+test("dist defaults to cf's build output when present", async (t) => {
+  const assets = ".cloudflare/output/v1/workers/default/assets";
+  fs.mkdirSync(assets, { recursive: true });
+  t.after(() => fs.rmSync(".cloudflare", { recursive: true }));
+  assert.equal((await resolveConfig({})).dist, assets);
+  assert.equal((await resolveConfig({ dist: "dist" })).dist, "dist", "--dist wins");
+  fs.writeFileSync("cfg.json", '{ "dist": "out" }');
+  t.after(() => fs.rmSync("cfg.json"));
+  assert.equal((await resolveConfig({ config: "cfg.json" })).dist, "out", "config file wins");
+});
+
 test("CLI flags override the defaults", async () => {
   const cfg = await resolveConfig({
     name: "other",
@@ -70,6 +81,35 @@ test("config file supplies settings; CLI flags still win", async () => {
   assert.equal(cfg.name, "from-file");
   assert.equal(cfg.bucket, "cli-bucket");
   assert.equal(cfg.maxAge.total("days"), 2);
+});
+
+test("a config file in the current directory is found; unknown keys warn", async (t) => {
+  fs.writeFileSync(".skewcacherc.json", '{ "bucket": "found", "bogus": 1 }');
+  t.after(() => fs.rmSync(".skewcacherc.json"));
+  const warnings: string[] = [];
+  t.mock.method(console, "warn", (...args: string[]) => warnings.push(args.join(" ")));
+  setVerbose(false); // makes the logger pick up the mocked console
+  const cfg = await resolveConfig({});
+  assert.equal(cfg.bucket, "found");
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /ignoring unknown key "bogus"/);
+});
+
+test("a storage function receives the resolved config", async () => {
+  const rc = path.join(workDir, "rc-storage.mjs");
+  fs.writeFileSync(
+    rc,
+    `export default {
+  storage: (cfg) => ({
+    description: "custom " + cfg.remotePath,
+    get: async () => false,
+    put: async () => {},
+  }),
+};
+`,
+  );
+  const cfg = await resolveConfig({ config: rc, bucket: "b" });
+  assert.equal(cfg.storage.description, "custom b/unit-app");
 });
 
 test("config file maxAge accepts an ISO 8601 duration string", async () => {

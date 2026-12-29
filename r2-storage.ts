@@ -1,74 +1,66 @@
+import fs from "node:fs";
+import path from "node:path";
 import process from "node:process";
-import spawn from "nano-spawn";
-import type { Options } from "nano-spawn";
-import type { StorageFactory } from "./index.ts";
-import { isVerbose, warn } from "./logging.ts";
+import { cfStorage } from "./cf-storage.ts";
+import type { StorageFactory, StorageName as Cli } from "./index.ts";
+import { info } from "./logging.ts";
+import { wranglerStorage } from "./wrangler-storage.ts";
 
-// Run wrangler from the project's node_modules/.bin (preferLocal), falling
-// back to PATH. In verbose mode its output streams to the terminal;
-// otherwise it is captured, and fatal-error handlers replay it as needed.
-function wrangler(...args: string[]) {
-  const opts: Options = isVerbose() ? { preferLocal: true, stdio: "inherit" } : { preferLocal: true };
-  return spawn("wrangler", args, opts);
+function hasExecutable(dir: string, name: string): boolean {
+  const exts = process.platform === "win32" ? [".cmd", ".exe"] : [""];
+  return exts.some((ext) => fs.existsSync(path.join(dir, name + ext)));
 }
 
-// nano-spawn reports a missing executable as a SubprocessError wrapping the
-// spawn error, so the ENOENT lives on the cause rather than on exitCode.
-function isNotInstalled(err: unknown): boolean {
-  return (err as { cause?: { code?: string } })?.cause?.code === "ENOENT";
+// The node_modules/.bin directories from cwd upward, then PATH. This is the
+// order in which nano-spawn's preferLocal option resolves commands.
+function searchDirs(): string[] {
+  const dirs: string[] = [];
+  for (let dir = process.cwd(); ; dir = path.dirname(dir)) {
+    dirs.push(path.join(dir, "node_modules", ".bin"));
+    if (dir === path.dirname(dir)) break;
+  }
+  return [...dirs, ...(process.env.PATH ?? "").split(path.delimiter).filter(Boolean)];
 }
 
-// Confirm wrangler runs and the user is authenticated.
-async function checkWrangler(): Promise<void> {
-  await wrangler("whoami", "--json").catch((err) => {
-    if (isNotInstalled(err)) {
-      throw new Error(`wrangler is not installed; try \`npm install -D wrangler\``);
-    }
-    if (err.stderr) process.stderr.write(err.stderr + "\n");
-    throw new Error(`wrangler is not logged in; try \`npx wrangler login\``);
-  });
+// True for a project that is configured for wrangler and not yet migrated.
+function isWranglerProject(): boolean {
+  return !fs.existsSync("cloudflare.config.ts") &&
+    ["wrangler.jsonc", "wrangler.json", "wrangler.toml"].some((f) => fs.existsSync(f));
 }
 
-export const r2Storage: StorageFactory = (cfg) => {
-  const remoteFlag = cfg.local ? [] : ["--remote"];
-  return {
-    description: `r2 (${cfg.remotePath})`,
+// Choose the CLI found earliest in the search order, so that a project's own
+// dependency beats a global install. The two have separate logins, so when
+// they're installed side by side, go by which one the project deploys with.
+export function findCli(): Cli | undefined {
+  for (const dir of searchDirs()) {
+    // The cf package installs its CLI under both names. Only look for the long
+    // one, since "cf" could be the Cloud Foundry CLI.
+    const cf = hasExecutable(dir, "cloudflare");
+    const wrangler = hasExecutable(dir, "wrangler");
+    if (cf && wrangler) return isWranglerProject() ? "wrangler" : "cf";
+    if (cf) return "cf";
+    if (wrangler) return "wrangler";
+  }
+  return undefined;
+}
 
-    get: async (file) => {
-      if (!cfg.local) {
-        await checkWrangler();
-        // Create bucket if it doesn't exist yet.
-        await wrangler("r2", "bucket", "info", cfg.bucket).catch(async () => {
-          warn(`R2 bucket ${cfg.bucket} does not exist; creating it`);
-          await wrangler("r2", "bucket", "create", cfg.bucket).catch((err) => {
-            if (err.stderr) process.stderr.write(err.stderr + "\n");
-            throw new Error(`wrangler r2 bucket create ${cfg.bucket} failed`);
-          });
-        });
-      }
-      try {
-        await wrangler("r2", "object", "get", cfg.remotePath, ...remoteFlag, `--file=${file}`);
-        return true;
-      } catch {
-        return false;
-      }
-    },
+function isInstalled(cli: Cli): boolean {
+  const name = cli === "cf" ? "cloudflare" : cli;
+  return searchDirs().some((dir) => hasExecutable(dir, name));
+}
 
-    put: async (file) => {
-      // predeploy and postdeploy are separate invocations, so get()'s check
-      // does not cover this one.
-      if (!cfg.local) await checkWrangler();
-      await wrangler("r2", "object", "put", cfg.remotePath, ...remoteFlag, `--file=${file}`).catch(
-        (err) => {
-          // Only reachable in local mode; checkWrangler() catches this first
-          // for remote.
-          if (isNotInstalled(err)) {
-            throw new Error(`wrangler is not installed; try \`npm install -D wrangler\``);
-          }
-          if (err.stderr) process.stderr.write(err.stderr + "\n");
-          throw new Error(`wrangler r2 object put ${cfg.remotePath} failed`);
-        },
-      );
-    },
-  };
+// The built-in storage backends: R2, via the given CLI or, by default, via
+// whichever one is available. Both use the same bucket and key, so a project
+// can switch CLIs without losing its cache.
+export const r2Storage = (requested?: Cli): StorageFactory => (cfg) => {
+  const cli = requested ?? findCli();
+  if (!cli || !isInstalled(cli)) {
+    const problem = cli ? `${cli} is not installed` : "neither cf nor wrangler is installed";
+    const fail = async (): Promise<never> => {
+      throw new Error(`${problem}; try \`npm install -D ${cli ?? "cf"}\``);
+    };
+    return { description: `r2 (${cfg.remotePath})`, get: fail, put: fail };
+  }
+  info(`Using ${cli} to access R2`);
+  return cli === "cf" ? cfStorage(cfg) : wranglerStorage(cfg);
 };

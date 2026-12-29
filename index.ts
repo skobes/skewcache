@@ -18,8 +18,8 @@ export interface DurationLike {
 }
 
 // Storage abstraction for the skewcache archive. The default implementation
-// keeps the archive in a Cloudflare R2 bucket via wrangler. A JS config file
-// may supply a custom storage factory.
+// keeps the archive in a Cloudflare R2 bucket via the cf or wrangler CLI,
+// whichever is installed. A JS config file may supply a custom storage factory.
 export interface Storage {
   // Human-readable location of the archive, used in log messages.
   readonly description: string;
@@ -42,7 +42,7 @@ export interface ResolvedConfig {
   tmp: string; // temp working directory
   maxAge: DurationLike; // prune cache entries older than this
   assetDir: RegExp; // matches the revision directory name in dist
-  local: boolean; // use wrangler's local simulated R2
+  local: boolean; // use the CLI's local simulated R2
   remotePath: string; // <bucket>/<name>
   cacheDir: string; // <tmp>/skewcache
   archive: string; // <tmp>/skewcache.zip
@@ -50,6 +50,10 @@ export interface ResolvedConfig {
 
 // Builds a Storage implementation from the resolved config.
 export type StorageFactory = (cfg: ResolvedConfig) => Storage;
+
+// The built-in storage backends. Both keep the archive in R2, under the same
+// bucket and key; they differ in which CLI they run.
+export type StorageName = "cf" | "wrangler";
 
 // What a config file may contain. Every key is optional; anything omitted
 // falls back to a command-line flag, then to the built-in default.
@@ -72,9 +76,11 @@ export interface UserConfig {
 
   local?: boolean;
 
-  // Replaces the default R2 storage backend. Functions can only come from a
-  // JS or TS config file, not from JSON or YAML.
-  storage?: StorageFactory;
+  // Where to keep the archive. "cf" or "wrangler" selects R2 via that CLI; by
+  // default skewcache picks whichever is installed. A function supplies a
+  // custom backend, and can only come from a JS or TS config file, not from
+  // JSON or YAML.
+  storage?: StorageName | StorageFactory;
 }
 
 // Identity function that types a config file without a type annotation.

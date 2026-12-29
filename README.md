@@ -7,8 +7,10 @@ conceptual overview and a pretty picture.
 
 Install: `npm install -D skewcache`
 
-You will also need [Wrangler](https://developers.cloudflare.com/workers/wrangler/install-and-update/)
-installed for the default storage backend (R2).
+For the default storage backend (R2), you'll also need
+[`cf`](https://developers.cloudflare.com/cf/) or
+[Wrangler](https://developers.cloudflare.com/workers/wrangler/install-and-update/)
+installed.
 
 ## Usage
 
@@ -51,8 +53,8 @@ Finally, hook Skewcache up to your `package.json` scripts like this:
   ...
   "scripts": {
     ...
-    "predeploy": "skewcache predeploy",
-    "deploy": "wrangler deploy",
+    "predeploy": "npm run build && skewcache predeploy",
+    "deploy": "cf deploy --prebuilt", // or "wrangler deploy"
     "postdeploy": "skewcache postdeploy"
   }
   ...
@@ -61,9 +63,12 @@ Finally, hook Skewcache up to your `package.json` scripts like this:
 
 This shows the two primary Skewcache commands:
 * `predeploy` downloads a cache of assets from prior deployments and copies them
-  into `dist/`, so that `wrangler deploy` sees the combined set.
+  into `dist/`, so that the deploy sees the combined set.
 * `postdeploy` uploads a new cache that includes the deployment that just
   finished.
+
+> **Note:** Pass `--prebuilt` to `cf deploy` so that it doesn't overwrite the
+> results of `skewcache predeploy` by rerunning the build.
 
 By default the cache is stored in R2 as `skewcache/myproject`. You can plug
 in your own storage backend through `skewcache.config.js` if you want to do
@@ -92,6 +97,14 @@ export default {
   tmp: ".deploytmp", // temp working directory
   maxAge: { days: 7 }, // prune entries older than this, except the newest
   assetDir: /^r\.\d+$/, // regex matching the revision directory in `dist`
+  storage: "cf", // or "wrangler"; defaults to whichever is installed
+};
+```
+
+You can also supply a custom storage backend, in case you don't want to use R2:
+
+```js
+export default {
   storage: cfg => ({
     description: cfg.name,
     async get(file) { ... },
