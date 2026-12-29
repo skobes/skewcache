@@ -37,16 +37,7 @@ The `assetDir()` helper generates a monotonic version number using
 `git rev-list --count HEAD`. (Note that a versioned path prefix means
 we don't need a content hash in the filename.)
 
-You'll probably also want to configure
-[`_headers`](https://developers.cloudflare.com/workers/static-assets/headers/)
-so that browsers will cache those assets:
-
-```
-/r.:rev/*
-  Cache-Control: public, max-age=31536000, immutable
-```
-
-Finally, hook Skewcache up to your `package.json` scripts like this:
+Then hook Skewcache up to your `package.json` scripts like this:
 
 ```js
 {
@@ -97,14 +88,6 @@ export default {
   tmp: ".deploytmp", // temp working directory
   maxAge: { days: 7 }, // prune entries older than this, except the newest
   assetDir: /^r\.\d+$/, // regex matching the revision directory in `dist`
-  storage: "cf", // or "wrangler"; defaults to whichever is installed
-};
-```
-
-You can also supply a custom storage backend, in case you don't want to use R2:
-
-```js
-export default {
   storage: cfg => ({
     description: cfg.name,
     async get(file) { ... },
@@ -115,3 +98,18 @@ export default {
 
 All of these except `storage` can also be specified as command-line flags
 (`skewcache --help` for details).
+
+## Caching
+
+You'll probably want to configure
+[`_headers`](https://developers.cloudflare.com/workers/static-assets/headers/)
+so that browsers will cache your versioned assets:
+
+```
+/r.:rev/*
+  Cache-Control: public, max-age=31536000, immutable
+```
+
+Note that header rules don't discriminate by status code, so you may wish to
+pair this with a [Response Header Transform Rule](https://developers.cloudflare.com/rules/transform/response-header-modification/) that strips `Cache-Control`
+from 404 and other error responses.
