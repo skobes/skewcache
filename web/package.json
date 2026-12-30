@@ -15,6 +15,7 @@
     "@cloudflare/vite-plugin": "^1.60.1",
     "@fontsource-variable/spline-sans": "^6.0.2",
     "@fontsource/prosto-one": "^6.0.0",
+    "cf": "^1.4.0",
     "html-minifier-terser": "^8.0.0",
     "skewcache": "latest",
     "typescript": "^7.0.2",
