@@ -13,10 +13,9 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.60.1",
-    "@fontsource-variable/spline-sans": "^5.3.0",
-    "@fontsource/prosto-one": "^5.3.0",
-    "@types/html-minifier-terser": "^7.0.2",
-    "html-minifier-terser": "^7.2.0",
+    "@fontsource-variable/spline-sans": "^6.0.2",
+    "@fontsource/prosto-one": "^6.0.0",
+    "html-minifier-terser": "^8.0.0",
     "skewcache": "latest",
     "typescript": "^7.0.2",
     "vite": "^8.3.0",
