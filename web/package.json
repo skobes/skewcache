@@ -5,14 +5,14 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
-    "preview": "wrangler dev",
+    "preview": "vite preview",
     "type-check": "tsc --build",
     "predeploy": "npm run build && skewcache predeploy",
-    "deploy": "wrangler deploy",
+    "deploy": "cf deploy --prebuilt",
     "postdeploy": "skewcache postdeploy"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.60.1",
+    "@cloudflare/vite-plugin": "^2.0.0",
     "@fontsource-variable/spline-sans": "^6.0.2",
     "@fontsource/prosto-one": "^6.0.0",
     "cf": "^1.4.0",
