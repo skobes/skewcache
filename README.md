@@ -28,7 +28,7 @@ export default defineConfig(() => {
   return { build: { rolldownOptions: { output: {
     assetFileNames: `${dir}/[name][extname]`,
     chunkFileNames: `${dir}/[name].js`,
-    entryFileNames: `${dir}/main.js`
+    entryFileNames: `${dir}/[name].js`
   } } } };
 });
 ```

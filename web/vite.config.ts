@@ -18,6 +18,8 @@ const staticCopyTargets = [{
   dest: "."
 }];
 
+const dir = assetDir();
+
 export default defineConfig({
   plugins: [
     cloudflare(),
@@ -29,9 +31,9 @@ export default defineConfig({
     rolldownOptions: {
       input: [ "index.html", "404.html" ],
       output: {
-        assetFileNames: `${assetDir()}/[name][extname]`,
-        chunkFileNames: `${assetDir()}/[name].js`,
-        entryFileNames: `${assetDir()}/[name].js`
+        assetFileNames: `${dir}/[name][extname]`,
+        chunkFileNames: `${dir}/[name].js`,
+        entryFileNames: `${dir}/[name].js`
       }
     }
   }
