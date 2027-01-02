@@ -6,7 +6,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "preview": "vite preview",
-    "type-check": "tsc --build",
+    "type-check": "tsc",
     "predeploy": "npm run build && skewcache predeploy",
     "deploy": "cf deploy --prebuilt",
     "postdeploy": "skewcache postdeploy"
