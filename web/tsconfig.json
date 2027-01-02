@@ -1,10 +1,7 @@
 {
-  "include": [ "*.ts" ],
   "compilerOptions": {
     "noEmit": true,
     "skipLibCheck": true,
-    "target": "esnext",
-    "module": "preserve",
     "allowImportingTsExtensions": true,
     "types": [ "vite/client" ]
   }
